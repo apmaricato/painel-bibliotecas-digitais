@@ -119,6 +119,7 @@ function _executarLimpeza() {
     BIBLIOTECAS:   cabecalho.findIndex(h => h.includes("bibliotecas digitais") || h.includes("bibliotecas assinadas")),
     EMAIL_CONTATO: cabecalho.findIndex(h => h.includes("email") || h.includes("contato")),
     SITE:          cabecalho.findIndex(h => h.includes("site") || h.includes("url")),
+    TIPO_RESPOSTA: cabecalho.findIndex(h => h.includes("atualização") || h.includes("atualizacao") || h.includes("nova instituição")),
   };
 
   // Fallbacks padrão caso não localize alguma palavra-chave
@@ -129,13 +130,21 @@ function _executarLimpeza() {
   if (colIndex.BIBLIOTECAS === -1)   colIndex.BIBLIOTECAS = 4;
   if (colIndex.EMAIL_CONTATO === -1) colIndex.EMAIL_CONTATO = 5;
   if (colIndex.SITE === -1)          colIndex.SITE = 6;
+  if (colIndex.TIPO_RESPOSTA === -1) colIndex.TIPO_RESPOSTA = 8;
 
-  const linhasDados = todasLinhas.slice(1);
+  const linhasDados = todasLinhas.slice(1)
+    .map((linha, idx) => ({
+      linha,
+      idx,
+      ts: linha[colIndex.TIMESTAMP] instanceof Date ? linha[colIndex.TIMESTAMP].getTime() : 0,
+    }))
+    .sort((a, b) => a.ts - b.ts || a.idx - b.idx);
 
-  // --- Deduplicar: mantém só a resposta mais recente por instituição ---
+  // --- Deduplicar por instituição (substitui ou complementa conforme escolha do respondente) ---
   const porInstituicao = {};
 
-  for (const linha of linhasDados) {
+  for (const item of linhasDados) {
+    const { linha, ts } = item;
     const nomeRaw = String(linha[colIndex.INSTITUICAO] || "").trim();
     if (!nomeRaw) continue;
 
@@ -143,12 +152,23 @@ function _executarLimpeza() {
     const nomeAlias = _aplicarAlias(aliasesInst, nomeNorm);
     const chave     = nomeAlias.toLowerCase();
 
-    const ts = linha[colIndex.TIMESTAMP] instanceof Date
-      ? linha[colIndex.TIMESTAMP].getTime()
-      : 0;
+    const bibliotecas = _parseBibliotecas(String(linha[colIndex.BIBLIOTECAS] || ""), aliasesBiblio);
+    const tipoResposta = String(linha[colIndex.TIPO_RESPOSTA] || "").toLowerCase();
+    const isComplemento = tipoResposta.includes("complemente");
 
-    if (!porInstituicao[chave] || ts > porInstituicao[chave].ts) {
-      porInstituicao[chave] = { ts, nomeDisplay: nomeAlias, linha };
+    if (!porInstituicao[chave]) {
+      porInstituicao[chave] = { ts, nomeDisplay: nomeAlias, linha, bibliotecas };
+    } else if (isComplemento) {
+      const merged = [...porInstituicao[chave].bibliotecas, ...bibliotecas]
+        .filter((v, idx, self) => v && self.indexOf(v) === idx);
+      porInstituicao[chave] = {
+        ts: Math.max(porInstituicao[chave].ts, ts),
+        nomeDisplay: nomeAlias,
+        linha: ts >= porInstituicao[chave].ts ? linha : porInstituicao[chave].linha,
+        bibliotecas: merged,
+      };
+    } else if (ts >= porInstituicao[chave].ts) {
+      porInstituicao[chave] = { ts, nomeDisplay: nomeAlias, linha, bibliotecas };
     }
   }
 
@@ -162,7 +182,10 @@ function _executarLimpeza() {
   const bibliotecasSet = new Set();
 
   for (const reg of Object.values(porInstituicao)) {
-    const { linha, nomeDisplay } = reg;
+    const { linha, nomeDisplay, bibliotecas } = reg;
+
+    // Ignora instituições sem nenhuma biblioteca válida (evita linhas vazias no painel)
+    if (!bibliotecas || bibliotecas.length === 0) continue;
 
     const tipoIes      = _normalizarTipoIES(String(linha[colIndex.TIPO_IES]      || ""));
     const estadoRaw    = String(linha[colIndex.ESTADO]        || "").trim();
@@ -172,15 +195,9 @@ function _executarLimpeza() {
       ? Utilities.formatDate(linha[colIndex.TIMESTAMP], CONFIG.TIMEZONE, "yyyy-MM-dd")
       : "";
 
-    const bibliotecas = _parseBibliotecas(String(linha[colIndex.BIBLIOTECAS] || ""), aliasesBiblio);
-
-    if (bibliotecas.length === 0) {
-      linhasSaida.push([nomeDisplay, tipoIes, estado, uf, "", dataResp]);
-    } else {
-      for (const bib of bibliotecas) {
-        bibliotecasSet.add(bib);
-        linhasSaida.push([nomeDisplay, tipoIes, estado, uf, bib, dataResp]);
-      }
+    for (const bib of bibliotecas) {
+      bibliotecasSet.add(bib);
+      linhasSaida.push([nomeDisplay, tipoIes, estado, uf, bib, dataResp]);
     }
   }
 
@@ -247,7 +264,7 @@ function _normalizarTipoIES(tipo) {
     "privada": "Privada",
     "comunitária": "Comunitária", "comunitaria": "Comunitária",
     "filantrópica": "Filantrópica", "filantropica": "Filantrópica",
-    "autarquia": "Autarquia",
+    "autarquia": "Pública",
     "organização social": "Organização Social",
     "organizacao social": "Organização Social",
   };
