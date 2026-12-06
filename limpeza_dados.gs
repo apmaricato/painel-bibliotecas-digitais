@@ -71,6 +71,28 @@ function rodaLimpezaCompleta(e) {
   }
 }
 
+/**
+ * Endpoint Web App para disparo remoto automático da limpeza (?acao=limpar).
+ */
+function doGet(e) {
+  try {
+    if (!e || !e.parameter || e.parameter.acao !== "limpar") {
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: false, erro: "Use ?acao=limpar" })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+    const stats = _executarLimpeza();
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: true, ...stats })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    _registrarErro(err);
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, erro: err.message })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
 function executarManualmente() {
   try {
     const stats = _executarLimpeza();
