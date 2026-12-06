@@ -101,7 +101,7 @@ function _executarLimpeza() {
   const aliasesBiblio = _carregarAliases(ss, CONFIG.ABA_ALIASES_BIBLIO);
   const aliasesInst   = _carregarAliases(ss, CONFIG.ABA_ALIASES_INST);
 
-  const wsRespostas = ss.getSheetByName(CONFIG.ABA_RESPOSTAS);
+  const wsRespostas = ss.getSheetByName(CONFIG.ABA_RESPOSTAS) || ss.getSheetByName("Respostas do formulário 1");
   if (!wsRespostas) {
     throw new Error(`Aba "${CONFIG.ABA_RESPOSTAS}" não encontrada. Verifique o nome.`);
   }
@@ -750,6 +750,7 @@ function _garantirAliasesPadrao(ss) {
     ["springer", "Springer Link"],
     ["springerlink", "Springer Link"],
     ["springer link", "Springer Link"],
+    ["springer (ebooks- computer science 2011", "Springer Link"],
     ["e-livros", "E-livro"],
     ["elivros", "E-livro"],
     ["e-livro", "E-livro"],
@@ -888,7 +889,9 @@ function _garantirAliasesInstPadrao(ss) {
     ["fundação universidade regional de blumenau", "Fundação Universidade Regional de Blumenau (FURB)"],
     ["fundação dom cabral  (fdc)", "Fundação Dom Cabral (FDC)"],
     ["fundação dom cabral(fdc)", "Fundação Dom Cabral (FDC)"],
-    ["serviço nacional de aprendizagem comercial (senac)", "Serviço Nacional de Aprendizagem Comercial (SENAC-SC)"]
+    ["serviço nacional de aprendizagem comercial (senac)", "Serviço Nacional de Aprendizagem Comercial (SENAC-SC)"],
+    ["ufsc", "Universidade Federal de Santa Catarina (UFSC)"],
+    ["uniesp centro universitário", "Centro Universitário UNIESP"]
   ];
   
   for (const [variante, nomePadrao] of ALIASES_INST_PADRAO) {
