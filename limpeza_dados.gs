@@ -322,8 +322,21 @@ function _parseBibliotecas(campo, aliases) {
     }
   }
   
-  // Remove itens vazios e duplicados
-  return resultado.filter((v, idx, self) => v && self.indexOf(v) === idx);
+  // Bibliotecas / fragmentos que não devem entrar no painel (ex.: acesso público não-assinatura ou lixo de texto)
+  const IGNORAR = new Set([
+    "2012)",
+    "capes",
+    "portal capes",
+    "portal periódicos capes",
+    "portal periodicos capes",
+    "portal de periódicos da capes",
+    "portal de periodicos da capes",
+  ]);
+
+  // Remove itens vazios, ignorados e duplicados
+  return resultado.filter((v, idx, self) =>
+    v && !IGNORAR.has(v.toLowerCase().trim()) && self.indexOf(v) === idx
+  );
 }
 
 
@@ -751,14 +764,18 @@ function _garantirAliasesPadrao(ss) {
     ["springerlink", "Springer Link"],
     ["springer link", "Springer Link"],
     ["springer (ebooks- computer science 2011", "Springer Link"],
+    ["springer ebooks 2005 a 2017", "Springer Link"],
+    ["springer nature", "Springer Link"],
     ["e-livros", "E-livro"],
     ["elivros", "E-livro"],
     ["e-livro", "E-livro"],
     ["elivro", "E-livro"],
     ["naxos", "Naxos Music Library"],
     ["naxos music library", "Naxos Music Library"],
+    ["naxos library music", "Naxos Music Library"],
     ["wiley", "Wiley Online Library"],
     ["wiley online", "Wiley Online Library"],
+    ["wiley online library", "Wiley Online Library"],
     ["cengage", "BD Cengage"],
     ["bd cengage", "BD Cengage"],
     ["ebsco ebook collection", "EBSCO eBooks"],
@@ -792,9 +809,12 @@ function _garantirAliasesPadrao(ss) {
     ["forum", "Fórum"],
     ["fórum", "Fórum"],
     ["religion", "ATLA Religion Database"],
-    ["capes", "Portal de Periódicos da Capes"],
-    ["portal capes", "Portal de Periódicos da Capes"],
+    ["tirant", "Tirant lo Blanch"],
+    ["tirant loblach", "Tirant lo Blanch"],
+    ["tirant lo blanch", "Tirant lo Blanch"],
+    ["target normas", "Target GEDWeb"],
     ["ebsco", "EBSCO"],
+    ["ebsco host", "EBSCO"],
     ["ebsco-medline", "EBSCO-MEDLINE Ultimate"],
     ["medline", "EBSCO-MEDLINE Ultimate"]
   ];
